@@ -142,9 +142,12 @@ export const experience: {
 export const education: { school: string; program: Localized; period: Localized; note?: Localized }[] = [
   {
     school: 'Universitas Pelita Harapan',
-    program: { en: 'B.Sc. Information Systems (evening program)', id: 'S1 Sistem Informasi (kelas eksekutif)' },
-    period: { en: '2023 – Present', id: '2023 – Sekarang' },
-    note: { en: 'GPA 3.45 / 4.00, studying while working full time', id: 'IPK 3,45 / 4,00, kuliah sambil bekerja penuh waktu' },
+    program: { en: "Bachelor's in Information Systems (evening program)", id: 'S1 Sistem Informasi (kelas eksekutif)' },
+    period: { en: '2023 – Jan 2027 (expected)', id: '2023 – Jan 2027 (perkiraan)' },
+    note: {
+      en: 'Coursework completed, final defense pending · GPA 3.45 / 4.00 · studied while working full time',
+      id: 'Seluruh mata kuliah selesai, menunggu sidang akhir · IPK 3,45 / 4,00 · kuliah sambil bekerja penuh waktu',
+    },
   },
   {
     school: 'SMK Wikrama Bogor',
