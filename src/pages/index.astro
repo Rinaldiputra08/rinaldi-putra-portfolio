@@ -1,0 +1,30 @@
+---
+/**
+ * Root URL: sends visitors to /en/ or /id/ based on the language they picked before,
+ * or their browser language. Without JavaScript it falls back to English.
+ */
+import { profile } from '../data/profile';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{profile.name} · {profile.title.en}</title>
+    <link rel="alternate" hreflang="en" href="/en/" />
+    <link rel="alternate" hreflang="id" href="/id/" />
+    <script is:inline>
+      (() => {
+        const saved = localStorage.getItem('lang');
+        const browser = (navigator.language || 'en').toLowerCase();
+        const lang = saved === 'en' || saved === 'id' ? saved : browser.startsWith('id') ? 'id' : 'en';
+        window.location.replace(`/${lang}/`);
+      })();
+    </script>
+    <noscript><meta http-equiv="refresh" content="0; url=/en/" /></noscript>
+  </head>
+  <body style="background:#0a0e14">
+    <a href="/en/">English</a> · <a href="/id/">Bahasa Indonesia</a>
+  </body>
+</html>

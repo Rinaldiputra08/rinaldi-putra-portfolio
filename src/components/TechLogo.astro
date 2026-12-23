@@ -1,0 +1,32 @@
+---
+import { logoFor } from '../lib/logos';
+
+interface Props {
+  name: string;
+  size?: number;
+}
+
+const { name, size = 14 } = Astro.props;
+const logo = logoFor(name);
+---
+
+{
+  logo && (
+    <svg
+      class="tech-logo"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      aria-hidden="true"
+      style={logo.color ? `color: ${logo.color}` : undefined}
+    >
+      <path fill="currentColor" d={logo.path} />
+    </svg>
+  )
+}
+
+<style>
+  .tech-logo {
+    flex: none;
+  }
+</style>

@@ -1,0 +1,317 @@
+---
+import Icon from './Icon.astro';
+import ProjectCover from './ProjectCover.astro';
+import TechLogo from './TechLogo.astro';
+import { slugifyTag, type LocalizedProject } from '../lib/projects';
+import { useTranslations, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  projects: LocalizedProject[];
+}
+
+const { lang, projects } = Astro.props;
+const t = useTranslations(lang);
+
+const tags = [...new Set(projects.flatMap((project) => project.entry.data.tags))];
+---
+
+<section id="projects" class="section">
+  <div class="container">
+    <header class="section-head" data-reveal>
+      <span class="section-label"><span class="method">GET</span> /projects</span>
+      <h2 class="section-title">{t('projects.title')}</h2>
+      <p class="section-sub">{t('projects.subtitle')}</p>
+    </header>
+
+    {
+      tags.length > 1 && (
+        <div class="filters" role="group" aria-label={t('projects.filter.label')} data-filters>
+          <button type="button" class="filter active" data-filter="all" aria-pressed="true">
+            {t('projects.filter.all')}
+          </button>
+          <button type="button" class="filter skill-pill" data-filter="skill" data-skill-pill aria-pressed="false" title={t('projects.filter.clear')} hidden>
+            <span data-skill-pill-label></span>
+            <span aria-hidden="true">✕</span>
+          </button>
+          {tags.map((tag) => (
+            <button type="button" class="filter" data-filter={slugifyTag(tag)} aria-pressed="false">
+              {tag}
+            </button>
+          ))}
+        </div>
+      )
+    }
+
+    <div class="grid">
+      {
+        projects.map(({ slug, entry }, index) => (
+          <a
+            href={`/${lang}/projects/${slug}/`}
+            class:list={['project card', { feature: index === 0 || (index === projects.length - 1 && projects.length % 2 === 0) }]}
+            data-reveal
+            data-tags={entry.data.tags.map(slugifyTag).join(' ')}
+            data-slug={slug}
+          >
+            <ProjectCover entry={entry} slug={slug} />
+            <div class="body">
+              <p class="meta mono">
+                <span class="accent">{entry.data.category}</span>
+                <span class="muted">{entry.data.period}</span>
+              </p>
+              <h3>{entry.data.title}</h3>
+              <p class="summary muted">{entry.data.summary}</p>
+              <ul class="stack">
+                {entry.data.stack.slice(0, 5).map((item) => (
+                  <li class="chip">
+                    <TechLogo name={item} size={12} />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <span class="read">
+                {t('projects.read')}
+                <Icon name="arrow-right" />
+              </span>
+            </div>
+          </a>
+        ))
+      }
+    </div>
+    <p class="empty muted" data-empty hidden>{t('projects.empty')}</p>
+  </div>
+</section>
+
+<script>
+  const filterGroup = document.querySelector<HTMLElement>('[data-filters]');
+  const cards = [...document.querySelectorAll<HTMLElement>('.project[data-tags]')];
+  const empty = document.querySelector<HTMLElement>('[data-empty]');
+  const skillPill = document.querySelector<HTMLButtonElement>('[data-skill-pill]');
+  const skillPillLabel = skillPill?.querySelector<HTMLElement>('[data-skill-pill-label]');
+
+  function setActive(active: HTMLElement | null): void {
+    filterGroup?.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((item) => {
+      const isActive = item === active;
+      item.classList.toggle('active', isActive);
+      item.setAttribute('aria-pressed', String(isActive));
+    });
+  }
+
+  function show(matches: (card: HTMLElement) => boolean): void {
+    const shown = cards.filter(matches);
+    for (const card of cards) {
+      card.hidden = !shown.includes(card);
+    }
+    // The first card is wide; when the rest would leave one card alone, the last one is wide too.
+    shown.forEach((card, index) => {
+      const lastAlone = index === shown.length - 1 && index > 0 && shown.length % 2 === 0;
+      card.classList.toggle('feature', index === 0 || lastAlone);
+      card.classList.add('is-visible');
+    });
+    if (empty) {
+      empty.hidden = shown.length > 0;
+    }
+  }
+
+  filterGroup?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-filter]');
+    if (!button) {
+      return;
+    }
+    if (button === skillPill) {
+      button.hidden = true;
+      setActive(filterGroup.querySelector('[data-filter="all"]'));
+      show(() => true);
+      return;
+    }
+
+    const filter = button.dataset.filter ?? 'all';
+    if (skillPill) skillPill.hidden = true;
+    setActive(button);
+    show((card) => filter === 'all' || (card.dataset.tags ?? '').split(' ').includes(filter));
+  });
+
+  // Fired by the skill chips in the hero.
+  window.addEventListener('skill-filter', (event) => {
+    const { skill, slugs } = (event as CustomEvent<{ skill: string; slugs: string[] }>).detail;
+    if (skillPill && skillPillLabel) {
+      skillPillLabel.textContent = skill;
+      skillPill.hidden = false;
+    }
+    setActive(skillPill ?? null);
+    show((card) => slugs.includes(card.dataset.slug ?? ''));
+    document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+</script>
+
+<style>
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .filter {
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font: 500 0.8rem/1 var(--font-mono);
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .filter:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+
+  .filter[hidden] {
+    display: none;
+  }
+
+  .skill-pill {
+    display: inline-flex;
+    gap: 0.45rem;
+  }
+
+  .filter.active {
+    background: var(--grad-strong);
+    border-color: transparent;
+    color: #fff;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .project {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 0.75rem;
+  }
+
+  .project:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    box-shadow: var(--shadow);
+  }
+
+  .project[hidden] {
+    display: none;
+  }
+
+  .project.feature {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 1.5rem;
+    background: var(--glow), var(--surface);
+  }
+
+  .project.feature :global(.placeholder) {
+    min-height: 230px;
+    font-size: 0.88rem;
+    gap: 0.7rem;
+    padding: 1.5rem;
+  }
+
+  .project.feature :global(.cover) {
+    height: 100%;
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 0 0.6rem 0.5rem;
+  }
+
+  .feature .body {
+    justify-content: center;
+    padding: 1rem 1rem 1rem 0;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin: 0 0 0.45rem;
+    font-size: 0.74rem;
+  }
+
+  h3 {
+    font-size: 1.25rem;
+  }
+
+  .feature h3 {
+    font-size: clamp(1.4rem, 2.6vw, 1.9rem);
+  }
+
+  .summary {
+    margin: 0.5rem 0 0.9rem;
+    font-size: 0.93rem;
+  }
+
+  .stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem;
+  }
+
+  .read {
+    margin-top: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .feature .read {
+    margin-top: 0.25rem;
+  }
+
+  .read :global(svg) {
+    width: 16px;
+    height: 16px;
+    transition: transform 0.2s ease;
+  }
+
+  .project:hover .read :global(svg) {
+    transform: translateX(4px);
+  }
+
+  .empty {
+    text-align: center;
+    padding: 2rem 0;
+  }
+
+  @media (max-width: 820px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+
+    .project.feature {
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    .feature .body {
+      padding: 0 0.6rem 0.5rem;
+    }
+
+    .project.feature :global(.placeholder) {
+      min-height: 0;
+    }
+  }
+</style>

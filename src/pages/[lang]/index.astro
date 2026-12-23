@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro';
+import Hero from '../../components/Hero.astro';
+import LogoMarquee from '../../components/LogoMarquee.astro';
+import Projects from '../../components/Projects.astro';
+import Experience from '../../components/Experience.astro';
+import Contact from '../../components/Contact.astro';
+import { getProjects } from '../../lib/projects';
+import { langList, type Lang } from '../../i18n/ui';
+
+export function getStaticPaths() {
+  return langList.map((lang) => ({ params: { lang } }));
+}
+
+const lang = Astro.params.lang as Lang;
+const projects = await getProjects(lang, { featuredOnly: true });
+const allProjects = await getProjects(lang);
+---
+
+<Base lang={lang}>
+  <Hero lang={lang} projects={allProjects} projectCount={allProjects.filter(({ entry }) => /^live/i.test(entry.data.status)).length} />
+  <LogoMarquee />
+  <Experience lang={lang} />
+  <Projects lang={lang} projects={projects} />
+  <Contact lang={lang} />
+</Base>

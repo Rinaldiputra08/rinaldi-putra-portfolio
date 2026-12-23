@@ -1,0 +1,430 @@
+---
+import { profile } from '../data/profile';
+import { getProjects } from '../lib/projects';
+import { whatsappUrl } from '../lib/contact';
+import { languages, langList, switchLangPath, useTranslations, type Lang } from '../i18n/ui';
+
+/**
+ * ⌘K / Ctrl+K menu: jump to sections and projects, switch theme or language,
+ * copy the email. Typing "hire" reveals a small easter egg.
+ */
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const home = `/${lang}/`;
+const projects = await getProjects(lang);
+const otherLang = langList.find((code) => code !== lang) ?? lang;
+
+interface Item {
+  group: string;
+  label: string;
+  hint?: string;
+  href?: string;
+  action?: 'theme' | 'copy-email' | 'lang' | 'hire';
+  external?: boolean;
+  keywords?: string;
+}
+
+const items: Item[] = [
+  { group: t('palette.nav'), label: t('nav.about'), hint: '#about', href: `${home}#about` },
+  { group: t('palette.nav'), label: t('nav.experience'), hint: '#experience', href: `${home}#experience` },
+  { group: t('palette.nav'), label: t('nav.projects'), hint: '#projects', href: `${home}#projects` },
+  { group: t('palette.nav'), label: t('nav.contact'), hint: '#contact', href: `${home}#contact` },
+  ...projects.map(({ slug, entry }) => ({
+    group: t('nav.projects'),
+    label: entry.data.title,
+    hint: `/${slug}`,
+    href: `/${lang}/projects/${slug}/`,
+    keywords: [...entry.data.stack, ...entry.data.tags, entry.data.category].join(' '),
+  })),
+  { group: t('palette.actions'), label: t('palette.theme'), hint: 'dark / light', action: 'theme', keywords: 'dark light mode tema' },
+  {
+    group: t('palette.actions'),
+    label: t('lang.switch'),
+    hint: languages[otherLang],
+    action: 'lang',
+    href: switchLangPath(Astro.url.pathname, otherLang),
+    keywords: 'language bahasa english indonesia',
+  },
+  { group: t('palette.actions'), label: t('contact.copy'), hint: profile.contact.email, action: 'copy-email', keywords: 'email mail' },
+  { group: t('palette.actions'), label: t('contact.whatsapp'), hint: 'wa.me', href: whatsappUrl(lang), external: true, keywords: 'whatsapp wa chat' },
+  ...profile.socials.map((social) => ({
+    group: t('palette.actions'),
+    label: social.label,
+    hint: social.url.replace(/^https?:\/\/(www\.)?/, ''),
+    href: social.url,
+    external: true,
+  })),
+  { group: '', label: 'POST /hire → 201 Created', hint: '🎉', action: 'hire', keywords: 'hire rekrut rinaldi' },
+];
+
+const groups = [...new Set(items.map((item) => item.group).filter(Boolean))];
+---
+
+<dialog class="palette" data-palette aria-label={t('palette.open')}>
+  <div class="box">
+    <div class="search">
+      <span class="prompt mono">&gt;</span>
+      <input
+        type="text"
+        data-palette-input
+        placeholder={t('palette.placeholder')}
+        autocomplete="off"
+        spellcheck="false"
+        aria-controls="palette-list"
+        aria-label={t('palette.placeholder')}
+      />
+      <kbd class="mono">esc</kbd>
+    </div>
+
+    <ul id="palette-list" class="list" role="listbox" data-palette-list>
+      {
+        groups.map((group) => (
+          <li class="group mono" role="presentation" data-group={group}>
+            {group}
+          </li>
+        ))
+      }
+      {
+        items.map((item) => (
+          <li role="presentation" data-item-group={item.group} class:list={{ egg: item.action === 'hire' }}>
+            <a
+              role="option"
+              class="item"
+              href={item.href ?? '#'}
+              data-action={item.action}
+              data-search={`${item.label} ${item.hint ?? ''} ${item.keywords ?? ''}`.toLowerCase()}
+              target={item.external ? '_blank' : undefined}
+              rel={item.external ? 'noopener' : undefined}
+              tabindex="-1"
+            >
+              <span class="label">{item.label}</span>
+              {item.hint && <span class="hint mono">{item.hint}</span>}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="empty muted" data-palette-empty hidden>{t('palette.empty')}</p>
+  </div>
+</dialog>
+
+<div class="toast mono" data-toast role="status" aria-live="polite" hidden>
+  <span class="method post">201</span>
+  <span>{t('palette.hireToast')}</span>
+</div>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('[data-palette]');
+  const input = dialog?.querySelector<HTMLInputElement>('[data-palette-input]');
+  const list = dialog?.querySelector<HTMLElement>('[data-palette-list]');
+  const empty = dialog?.querySelector<HTMLElement>('[data-palette-empty]');
+  const toast = document.querySelector<HTMLElement>('[data-toast]');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (dialog && input && list) {
+    const options = [...list.querySelectorAll<HTMLAnchorElement>('[role="option"]')];
+    let visible: HTMLAnchorElement[] = [];
+    let active = 0;
+
+    const highlight = (index: number) => {
+      active = (index + visible.length) % Math.max(visible.length, 1);
+      options.forEach((option) => option.removeAttribute('aria-selected'));
+      const current = visible[active];
+      if (current) {
+        current.setAttribute('aria-selected', 'true');
+        current.scrollIntoView({ block: 'nearest' });
+      }
+    };
+
+    const filter = () => {
+      const query = input.value.trim().toLowerCase();
+      const wantsHire = /hire|rekrut/.test(query);
+      visible = options.filter((option) => {
+        const isEgg = option.dataset.action === 'hire';
+        const matches = query.split(/\s+/).every((word) => option.dataset.search?.includes(word));
+        const show = isEgg ? wantsHire : matches;
+        option.parentElement!.hidden = !show;
+        return show;
+      });
+      list.querySelectorAll<HTMLElement>('[data-group]').forEach((group) => {
+        const name = group.dataset.group;
+        group.hidden = !visible.some((option) => option.parentElement?.dataset.itemGroup === name);
+      });
+      // Groups are rendered first; place each group header right before its first visible item.
+      for (const group of list.querySelectorAll<HTMLElement>('[data-group]')) {
+        const first = options.find((option) => option.parentElement?.dataset.itemGroup === group.dataset.group);
+        first?.parentElement?.before(group);
+      }
+      if (empty) empty.hidden = visible.length > 0;
+      highlight(0);
+    };
+
+    const open = () => {
+      if (dialog.open) return;
+      input.value = '';
+      filter();
+      dialog.showModal();
+      input.focus();
+    };
+
+    const close = () => dialog.close();
+
+    const celebrate = () => {
+      if (!toast) return;
+      toast.hidden = false;
+      toast.classList.remove('show');
+      void toast.offsetWidth;
+      toast.classList.add('show');
+      setTimeout(() => (toast.hidden = true), 3200);
+
+      if (reduceMotion) return;
+      const colors = ['#8b5cf6', '#22d3ee', '#ff7a59', '#34d399', '#fbbf24'];
+      for (let i = 0; i < 36; i++) {
+        const piece = document.createElement('span');
+        piece.className = 'confetti';
+        piece.style.left = `${50 + (Math.random() - 0.5) * 40}vw`;
+        piece.style.background = colors[i % colors.length];
+        piece.style.setProperty('--dx', `${(Math.random() - 0.5) * 60}vw`);
+        piece.style.setProperty('--rot', `${Math.random() * 720}deg`);
+        piece.style.animationDelay = `${Math.random() * 0.2}s`;
+        document.body.append(piece);
+        setTimeout(() => piece.remove(), 1800);
+      }
+    };
+
+    const run = (option: HTMLAnchorElement | undefined, event?: Event) => {
+      if (!option) return;
+      const action = option.dataset.action;
+      if (action === 'theme') {
+        event?.preventDefault();
+        document.querySelector<HTMLButtonElement>('[data-theme-toggle]')?.click();
+        close();
+        return;
+      }
+      if (action === 'copy-email') {
+        event?.preventDefault();
+        const email = option.querySelector('.hint')?.textContent ?? '';
+        void navigator.clipboard?.writeText(email);
+        close();
+        return;
+      }
+      if (action === 'hire') {
+        event?.preventDefault();
+        close();
+        celebrate();
+        document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      if (action === 'lang') {
+        localStorage.setItem('lang', option.href.split('/')[3] ?? 'en');
+      }
+      close();
+      if (!event) {
+        if (option.target === '_blank') window.open(option.href, '_blank', 'noopener');
+        else window.location.href = option.href;
+      }
+    };
+
+    input.addEventListener('input', filter);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        highlight(active + 1);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        highlight(active - 1);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        run(visible[active]);
+      }
+    });
+    options.forEach((option) => {
+      option.addEventListener('click', (event) => run(option, event));
+      option.addEventListener('pointermove', () => highlight(visible.indexOf(option)));
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) close();
+    });
+
+    window.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        if (dialog.open) close();
+        else open();
+      }
+    });
+    document.querySelectorAll('[data-palette-open]').forEach((button) => button.addEventListener('click', open));
+  }
+</script>
+
+<style>
+  .palette {
+    width: min(620px, calc(100% - 2rem));
+    margin: 12vh auto auto;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.6);
+    overflow: hidden;
+  }
+
+  .palette::backdrop {
+    background: rgb(5 6 12 / 0.55);
+    backdrop-filter: blur(4px);
+  }
+
+  .palette[open] {
+    animation: pop 0.16s ease-out;
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+    }
+  }
+
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.9rem 1.1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .prompt {
+    color: var(--accent-2);
+    font-weight: 700;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--text);
+    font: 500 1rem var(--font-sans);
+  }
+
+  kbd {
+    padding: 0.15rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 0.7rem;
+  }
+
+  .list {
+    max-height: min(420px, 60vh);
+    overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: 0.4rem;
+  }
+
+  .list li[hidden] {
+    display: none;
+  }
+
+  .group {
+    padding: 0.7rem 0.7rem 0.3rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 10px;
+    font-size: 0.93rem;
+  }
+
+  .item[aria-selected='true'] {
+    background: var(--surface-2);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+
+  .hint {
+    color: var(--muted);
+    font-size: 0.74rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 50%;
+  }
+
+  .egg .label {
+    font-family: var(--font-mono);
+    color: var(--warn);
+  }
+
+  .empty {
+    margin: 0;
+    padding: 1.4rem 1.2rem;
+    text-align: center;
+    font-size: 0.9rem;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 1.5rem;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: calc(100% - 2rem);
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    font-size: 0.85rem;
+    translate: -50% 0;
+  }
+
+  .toast[hidden] {
+    display: none;
+  }
+
+  .toast.show {
+    animation: toast-in 0.3s ease-out;
+  }
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      translate: -50% 12px;
+    }
+  }
+
+  :global(.confetti) {
+    position: fixed;
+    top: -12px;
+    z-index: 90;
+    width: 8px;
+    height: 12px;
+    border-radius: 2px;
+    pointer-events: none;
+    animation: confetti 1.6s cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+  }
+
+  @keyframes confetti {
+    to {
+      transform: translate(var(--dx), 105vh) rotate(var(--rot));
+      opacity: 0.6;
+    }
+  }
+</style>

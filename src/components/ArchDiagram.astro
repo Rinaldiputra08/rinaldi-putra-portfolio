@@ -1,0 +1,137 @@
+---
+import { logoFor } from '../lib/logos';
+import type { Architecture, ArchNode } from '../data/architecture';
+
+/**
+ * Animated system diagram: clients → core → services, with "data" flowing along the lines.
+ */
+interface Props {
+  arch: Architecture;
+  title: string;
+}
+
+const { arch, title } = Astro.props;
+
+const W = 420;
+const NODE_W = 118;
+const NODE_H = 34;
+const COL_X = [8, (W - NODE_W) / 2, W - NODE_W - 8];
+const rows = Math.max(arch.clients.length, arch.services.length, 1);
+const H = Math.max(150, rows * (NODE_H + 14) + 16);
+
+interface Placed extends ArchNode {
+  x: number;
+  y: number;
+}
+
+function column(nodes: ArchNode[], x: number): Placed[] {
+  const gap = (H - nodes.length * NODE_H) / (nodes.length + 1);
+  return nodes.map((node, index) => ({ ...node, x, y: gap + index * (NODE_H + gap) }));
+}
+
+const clients = column(arch.clients, COL_X[0]);
+const [core] = column([arch.core], COL_X[1]);
+const services = column(arch.services, COL_X[2]);
+
+function curve(from: Placed, to: Placed): string {
+  const x1 = from.x + NODE_W;
+  const y1 = from.y + NODE_H / 2;
+  const x2 = to.x;
+  const y2 = to.y + NODE_H / 2;
+  const mid = (x1 + x2) / 2;
+  return `M${x1} ${y1} C${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`;
+}
+
+const links = [...clients.map((client) => curve(client, core)), ...services.map((service) => curve(core, service))];
+const nodes = [
+  ...clients.map((node) => ({ ...node, kind: 'client' })),
+  { ...core, kind: 'core' },
+  ...services.map((node) => ({ ...node, kind: 'service' })),
+];
+---
+
+<svg class="arch" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: ${arch.clients.map((n) => n.label).join(', ')} → ${arch.core.label} → ${arch.services.map((n) => n.label).join(', ')}`}>
+  <defs>
+    <linearGradient id="arch-flow" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="var(--accent)" />
+      <stop offset="1" stop-color="var(--accent-2)" />
+    </linearGradient>
+  </defs>
+
+  {links.map((d) => <path class="link" d={d} />)}
+  {links.map((d, index) => <path class="flow" d={d} style={`animation-delay: -${(index * 0.37) % 1.6}s`} />)}
+
+  {
+    nodes.map((node) => {
+      const logo = node.logo ? logoFor(node.logo) : null;
+      const textX = node.x + (logo ? 30 : NODE_W / 2);
+      return (
+        <g class:list={['node', node.kind]}>
+          <rect x={node.x} y={node.y} width={NODE_W} height={NODE_H} rx="9" />
+          {logo && (
+            <g transform={`translate(${node.x + 11} ${node.y + NODE_H / 2 - 7}) scale(0.5833)`} style={logo.color ? `color: ${logo.color}` : undefined}>
+              <path fill="currentColor" d={logo.path} />
+            </g>
+          )}
+          <text x={textX} y={node.y + NODE_H / 2} text-anchor={logo ? 'start' : 'middle'} dominant-baseline="central">
+            {node.label}
+          </text>
+        </g>
+      );
+    })
+  }
+</svg>
+
+<style>
+  .arch {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .link {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 1.5;
+  }
+
+  .flow {
+    fill: none;
+    stroke: url(#arch-flow);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 3 14;
+    animation: flow 1.6s linear infinite;
+  }
+
+  @keyframes flow {
+    to {
+      stroke-dashoffset: -17;
+    }
+  }
+
+  .node rect {
+    fill: var(--surface);
+    stroke: var(--border);
+    stroke-width: 1;
+  }
+
+  .node.core rect {
+    fill: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    stroke: var(--accent);
+    stroke-width: 1.5;
+  }
+
+  .node g {
+    color: var(--text);
+  }
+
+  text {
+    fill: var(--text);
+    font: 500 11.5px var(--font-sans);
+  }
+
+  .core text {
+    font-weight: 700;
+  }
+</style>

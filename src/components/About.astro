@@ -1,0 +1,109 @@
+---
+import { profile, skills } from '../data/profile';
+import { useTranslations, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<section id="about" class="section">
+  <div class="container about">
+    <div data-reveal>
+      <span class="section-label">// 01. about</span>
+      <h2 class="section-title">{t('about.title')}</h2>
+      {profile.about[lang].map((paragraph) => <p class="text">{paragraph}</p>)}
+      <p class="location mono muted">📍 {profile.location}</p>
+    </div>
+
+    <div class="skills" data-reveal>
+      <h3 class="mono skills-title"><span class="accent">$</span> {t('skills.title')}</h3>
+      {
+        skills.map((skill) => (
+          <div class="skill-group">
+            <p class="group-name mono">{skill.group[lang]}</p>
+            <ul>
+              {skill.items.map((item) => (
+                <li class="chip">{item}</li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .about {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(2rem, 5vw, 4rem);
+    align-items: start;
+  }
+
+  .section-title {
+    margin-bottom: 1.25rem;
+  }
+
+  .text {
+    color: var(--muted);
+    margin: 0 0 1rem;
+  }
+
+  .location {
+    font-size: 0.85rem;
+  }
+
+  .skills {
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .skills-title {
+    font-size: 0.95rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .skill-group + .skill-group {
+    margin-top: 1.1rem;
+  }
+
+  .group-name {
+    margin: 0 0 0.5rem;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent-2);
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .chip {
+    color: var(--text);
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  @media (max-width: 860px) {
+    .about {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

@@ -1,0 +1,786 @@
+---
+import Icon from './Icon.astro';
+import TechLogo from './TechLogo.astro';
+import { profile, skills } from '../data/profile';
+import { apiResponses, endpoints } from '../lib/api';
+import { highlightJsonLines } from '../lib/json';
+import type { LocalizedProject } from '../lib/projects';
+import { useTranslations, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  projects: LocalizedProject[];
+  projectCount: number;
+}
+
+const { lang, projects, projectCount } = Astro.props;
+const t = useTranslations(lang);
+const years = new Date().getFullYear() - profile.careerStartYear;
+const cv = profile.cv[lang];
+
+const responses = await apiResponses(lang);
+const firstLines = highlightJsonLines(responses.profile);
+const responsesJson = JSON.stringify(responses).replace(/</g, '\\u003c');
+
+/** Skills whose name differs from what the projects list in their stack. */
+const skillAliases: Record<string, string[]> = {
+  php: ['laravel', 'codeigniter'],
+  'openai / llm': ['openai', 'laravel ai'],
+  'pusher / websocket': ['pusher', 'laravel websockets'],
+};
+
+/** Slugs of the projects that use a skill, so a skill chip can filter the project list. */
+function projectsUsing(skill: string): string[] {
+  const names = skillAliases[skill.toLowerCase()] ?? [skill.toLowerCase()];
+  return projects
+    .filter(({ entry }) => [...entry.data.stack, ...entry.data.tags].some((item) => names.includes(item.toLowerCase())))
+    .map(({ slug }) => slug);
+}
+
+const stats = [
+  { value: `${years}+`, label: t('stats.years') },
+  { value: `${projectCount}`, label: t('stats.projects') },
+  { value: t('stats.focusValue'), label: t('stats.focus') },
+];
+---
+
+<section class="hero container">
+  <div class="bento">
+    <div class="tile card intro" data-reveal>
+      <canvas class="net" data-net aria-hidden="true"></canvas>
+      <p class="badge mono"><span class="dot"></span>{t('hero.available')}</p>
+      <h1>
+        {profile.name}
+        <span class="role grad-text">{profile.title[lang]}</span>
+      </h1>
+      <p class="tagline">{profile.tagline[lang]}</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#projects">{t('hero.cta.projects')}<Icon name="arrow-right" /></a>
+        <a class="btn" href="#contact">{t('hero.cta.contact')}</a>
+        {
+          cv && (
+            <a class="btn" href={cv} download>
+              <Icon name="download" />
+              {t('hero.cv')}
+            </a>
+          )
+        }
+      </div>
+    </div>
+
+    <div class="tile card api" data-reveal data-api-card role="figure" aria-label={t('api.label')}>
+      <div class="req mono">
+        <span class="method">GET</span>
+        <span class="path" data-path>/api/profile.json</span>
+        <span class="status" data-status><span class="ok-dot"></span><span data-status-text>200 OK</span></span>
+      </div>
+      <div class="tabs mono" role="tablist" aria-label={t('api.label')}>
+        {
+          endpoints.map((endpoint, index) => (
+            <button
+              type="button"
+              role="tab"
+              class="tab"
+              data-endpoint={endpoint}
+              aria-selected={index === 0 ? 'true' : 'false'}
+            >
+              {endpoint}
+            </button>
+          ))
+        }
+      </div>
+      <div class="json mono" data-json aria-live="polite">
+        {firstLines.map((line) => <div class="ln" set:html={line} />)}
+      </div>
+      <div class="api-foot mono">
+        <span class="muted">{t('api.hint')}</span>
+        <button type="button" class="curl" data-curl data-copied-label={t('contact.copied')}>
+          <Icon name="copy" />
+          <span data-curl-label>{t('api.curl')}</span>
+        </button>
+      </div>
+      <script type="application/json" data-api-data set:html={responsesJson} />
+    </div>
+
+    <div id="about" class="tile card about" data-reveal>
+      <span class="section-label"><span class="method">GET</span> /about</span>
+      <h2 class="about-title">{t('about.title')}</h2>
+      {profile.about[lang].map((paragraph) => <p class="text">{paragraph}</p>)}
+    </div>
+
+    <dl class="stats">
+      {
+        stats.map((stat) => (
+          <div class="tile card stat" data-reveal>
+            <dt>{stat.label}</dt>
+            <dd class="grad-text" data-count={/\d/.test(stat.value) ? stat.value : undefined}>{stat.value}</dd>
+          </div>
+        ))
+      }
+      <div class="tile card stat where" data-reveal>
+        <dt>{t('bento.location')}</dt>
+        <dd class="place">{profile.location}</dd>
+      </div>
+    </dl>
+
+    <div class="tile card stack" data-reveal>
+      <h3 class="tile-title"><span class="accent">{'</>'}</span> {t('skills.title')}<span class="tile-hint">{t('skills.clickHint')}</span></h3>
+      <div class="groups">
+        {
+          skills.map((skill) => (
+            <div class="group">
+              <p class="group-name mono">{skill.group[lang]}</p>
+              <ul>
+                {skill.items.map((item) => {
+                  const slugs = projectsUsing(item);
+                  return (
+                    <li>
+                      {slugs.length > 0 ? (
+                        <button
+                          type="button"
+                          class="chip skill"
+                          data-skill={item}
+                          data-slugs={slugs.join(' ')}
+                          title={t('skills.hint').replace('{skill}', item)}
+                        >
+                          <TechLogo name={item} />
+                          {item}
+                          <span class="count">{slugs.length}</span>
+                        </button>
+                      ) : (
+                        <span class="chip">
+                          <TechLogo name={item} />
+                          {item}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<script>
+  import { highlightJsonLines } from '../lib/json';
+
+  const card = document.querySelector<HTMLElement>('[data-api-card]');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (card) {
+    const data = JSON.parse(card.querySelector('[data-api-data]')?.textContent ?? '{}') as Record<string, unknown>;
+    const path = card.querySelector<HTMLElement>('[data-path]');
+    const status = card.querySelector<HTMLElement>('[data-status]');
+    const statusText = card.querySelector<HTMLElement>('[data-status-text]');
+    const output = card.querySelector<HTMLElement>('[data-json]');
+    const tabs = [...card.querySelectorAll<HTMLButtonElement>('[data-endpoint]')];
+    let current = 'profile';
+    let run = 0;
+
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    async function request(endpoint: string): Promise<void> {
+      const id = ++run;
+      current = endpoint;
+      tabs.forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.endpoint === endpoint)));
+      if (path) path.textContent = `/api/${endpoint}.json`;
+      status?.classList.add('loading');
+      if (statusText) statusText.textContent = 'pending…';
+      output?.classList.add('dim');
+
+      const latency = 18 + Math.round(Math.random() * 60);
+      if (!reduceMotion) await wait(220 + latency * 3);
+      if (id !== run || !output) return;
+
+      status?.classList.remove('loading');
+      if (statusText) statusText.textContent = `200 OK · ${latency}ms`;
+      output.classList.remove('dim');
+      output.replaceChildren();
+      output.scrollTop = 0;
+
+      for (const line of highlightJsonLines(data[endpoint])) {
+        const row = document.createElement('div');
+        row.className = 'ln';
+        row.innerHTML = line;
+        output.append(row);
+        if (!reduceMotion) await wait(28);
+        if (id !== run) return;
+      }
+    }
+
+    tabs.forEach((tab) => tab.addEventListener('click', () => void request(tab.dataset.endpoint ?? 'profile')));
+
+    card.querySelector('[role="tablist"]')?.addEventListener('keydown', (event) => {
+      const key = (event as KeyboardEvent).key;
+      if (key !== 'ArrowRight' && key !== 'ArrowLeft') return;
+      const index = tabs.findIndex((tab) => tab.dataset.endpoint === current);
+      const next = tabs[(index + (key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      next.focus();
+      void request(next.dataset.endpoint ?? 'profile');
+    });
+
+    const curl = card.querySelector<HTMLButtonElement>('[data-curl]');
+    const curlLabel = curl?.querySelector<HTMLElement>('[data-curl-label]');
+    const original = curlLabel?.textContent ?? '';
+    curl?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(`curl ${window.location.origin}/api/${current}.json`);
+        if (curlLabel) {
+          curlLabel.textContent = curl.dataset.copiedLabel ?? original;
+          setTimeout(() => (curlLabel.textContent = original), 1600);
+        }
+      } catch {
+        window.open(`/api/${current}.json`, '_blank');
+      }
+    });
+  }
+
+  // ---------- Network of nodes behind the intro ----------
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-net]');
+  const ctx = canvas?.getContext('2d');
+  if (canvas && ctx) {
+    type Node = { x: number; y: number; vx: number; vy: number };
+    let nodes: Node[] = [];
+    let width = 0;
+    let height = 0;
+    let colors = ['#a78bfa', '#22d3ee'];
+    const mouse = { x: -9999, y: -9999 };
+    let running = false;
+    let frame = 0;
+
+    const readColors = () => {
+      const style = getComputedStyle(document.documentElement);
+      colors = [style.getPropertyValue('--accent').trim(), style.getPropertyValue('--accent-2').trim()];
+    };
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = width * ratio;
+      canvas.height = height * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const count = Math.round(Math.min(46, (width * height) / 9000));
+      nodes = Array.from({ length: count }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: (Math.random() - 0.5) * 0.35,
+      }));
+    };
+
+    const draw = () => {
+      ctx.clearRect(0, 0, width, height);
+      const linkDistance = 110;
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const distance = Math.hypot(a.x - b.x, a.y - b.y);
+          if (distance < linkDistance) {
+            ctx.globalAlpha = (1 - distance / linkDistance) * 0.35;
+            ctx.strokeStyle = colors[(i + j) % 2];
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+        const toMouse = Math.hypot(a.x - mouse.x, a.y - mouse.y);
+        if (toMouse < 150) {
+          ctx.globalAlpha = (1 - toMouse / 150) * 0.7;
+          ctx.strokeStyle = colors[1];
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = colors[i % 2];
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const tick = () => {
+      if (!running) return;
+      for (const node of nodes) {
+        node.x += node.vx;
+        node.y += node.vy;
+        if (node.x < 0 || node.x > width) node.vx *= -1;
+        if (node.y < 0 || node.y > height) node.vy *= -1;
+      }
+      draw();
+      frame = requestAnimationFrame(tick);
+    };
+
+    const start = () => {
+      if (running || reduceMotion) return;
+      running = true;
+      frame = requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      running = false;
+      cancelAnimationFrame(frame);
+    };
+
+    readColors();
+    resize();
+    draw();
+    new ResizeObserver(() => {
+      resize();
+      draw();
+    }).observe(canvas);
+    new MutationObserver(() => {
+      readColors();
+      draw();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop())).observe(canvas);
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+
+    const intro = canvas.parentElement;
+    intro?.addEventListener('pointermove', (event) => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = event.clientX - rect.left;
+      mouse.y = event.clientY - rect.top;
+    });
+    intro?.addEventListener('pointerleave', () => {
+      mouse.x = -9999;
+      mouse.y = -9999;
+    });
+  }
+
+  // Skill chips filter the project list (handled in Projects.astro).
+  document.querySelectorAll<HTMLButtonElement>('[data-skill]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      window.dispatchEvent(
+        new CustomEvent('skill-filter', {
+          detail: { skill: chip.dataset.skill ?? '', slugs: (chip.dataset.slugs ?? '').split(' ') },
+        }),
+      );
+    });
+  });
+</script>
+
+<style>
+  .hero {
+    padding-block: clamp(1.5rem, 4vw, 2.5rem) clamp(1rem, 3vw, 1.5rem);
+  }
+
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .bento > * {
+    min-width: 0;
+  }
+
+  /* ---------- Intro ---------- */
+  .net {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    pointer-events: none;
+    mask-image: linear-gradient(110deg, transparent 15%, black 75%);
+  }
+
+  .intro > :not(.net) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .intro {
+    grid-column: span 7;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(1.5rem, 4vw, 2.75rem);
+    background: var(--glow), var(--surface);
+  }
+
+  .badge {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0 0 1.25rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 0 0 var(--ok);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    70% {
+      box-shadow: 0 0 0 8px transparent;
+    }
+  }
+
+  h1 {
+    font-size: clamp(2.3rem, 5.4vw, 3.9rem);
+    font-weight: 700;
+  }
+
+  .role {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 0.6em;
+  }
+
+  .tagline {
+    color: var(--muted);
+    font-size: 1.05rem;
+    max-width: 560px;
+    margin: 1.1rem 0 1.75rem;
+  }
+
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  /* ---------- API card ---------- */
+  .api {
+    grid-column: span 5;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+    background: var(--bg-soft);
+  }
+
+  .req {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.9rem 1.1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 0.8rem;
+  }
+
+  .path {
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-left: auto;
+    color: var(--ok);
+    white-space: nowrap;
+  }
+
+  .ok-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+  }
+
+  .status.loading {
+    color: var(--warn);
+  }
+
+  .status.loading .ok-dot {
+    background: var(--warn);
+    animation: blink 0.6s steps(1) infinite;
+  }
+
+  @keyframes blink {
+    50% {
+      opacity: 0.2;
+    }
+  }
+
+  .tabs {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab {
+    padding: 0.35rem 0.7rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    font: 500 0.76rem/1 var(--font-mono);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .tab:hover {
+    color: var(--text);
+  }
+
+  .tab[aria-selected='true'] {
+    color: var(--text);
+    background: var(--surface-2);
+    border-color: var(--border);
+  }
+
+  .json {
+    flex: 1 1 15rem;
+    min-height: 0;
+    padding: 1rem 1.25rem;
+    overflow: auto;
+    font-size: 0.8rem;
+    line-height: 1.8;
+    transition: opacity 0.2s ease;
+  }
+
+  .json.dim {
+    opacity: 0.35;
+  }
+
+  .json :global(.ln) {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .api-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0.6rem 0.55rem 1.1rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.72rem;
+  }
+
+  .curl {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font: 500 0.72rem/1 var(--font-mono);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .curl:hover {
+    border-color: var(--accent);
+  }
+
+  .curl :global(svg) {
+    width: 13px;
+    height: 13px;
+  }
+
+  .json :global(.k) {
+    color: var(--accent-2);
+  }
+
+  .json :global(.s) {
+    color: var(--accent);
+  }
+
+  .json :global(.b),
+  .json :global(.n) {
+    color: var(--json-bool);
+  }
+
+  .json :global(.p) {
+    color: var(--muted);
+  }
+
+  /* ---------- About ---------- */
+  .about {
+    grid-column: span 7;
+  }
+
+  .about-title {
+    font-size: clamp(1.4rem, 2.6vw, 1.75rem);
+    margin-bottom: 0.9rem;
+  }
+
+  .text {
+    color: var(--muted);
+    margin: 0 0 0.85rem;
+  }
+
+  .text:last-child {
+    margin-bottom: 0;
+  }
+
+  /* ---------- Stats ---------- */
+  .stats {
+    grid-column: span 5;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 0;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .stat dt {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .stat dd {
+    margin: 0;
+    font: 700 clamp(1.6rem, 3vw, 2.2rem) / 1.1 var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .stat dd.place {
+    font-size: 1.15rem;
+    color: var(--text);
+  }
+
+  /* ---------- Stack ---------- */
+  .stack {
+    grid-column: 1 / -1;
+  }
+
+  .groups {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.25rem 1.5rem;
+  }
+
+  .group-name {
+    margin: 0 0 0.6rem;
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .tile-hint {
+    margin-left: auto;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--muted);
+    opacity: 0.8;
+  }
+
+  .skill {
+    gap: 0.4rem;
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .skill:hover,
+  .skill:focus-visible {
+    color: var(--text);
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+  }
+
+  .count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: var(--border);
+    color: var(--text);
+    font-size: 0.66rem;
+  }
+
+  .group ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  @media (max-width: 960px) {
+    .intro,
+    .api,
+    .about,
+    .stats,
+    .stack {
+      grid-column: 1 / -1;
+    }
+
+    .stats {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .groups {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .bento {
+      gap: 0.75rem;
+    }
+
+    .stats {
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .groups {
+      grid-template-columns: 1fr;
+    }
+
+    .json {
+      flex: none;
+      height: 17rem;
+      font-size: 0.76rem;
+    }
+
+    .tile-hint {
+      display: none;
+    }
+
+    .cta .btn {
+      flex: 1 1 100%;
+      justify-content: center;
+    }
+  }
+</style>

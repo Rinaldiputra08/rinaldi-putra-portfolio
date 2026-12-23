@@ -1,0 +1,249 @@
+---
+import { certifications, education, experience, spokenLanguages } from '../data/profile';
+import { useTranslations, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<section id="experience" class="section">
+  <div class="container">
+    <header class="section-head" data-reveal>
+      <span class="section-label"><span class="method">GET</span> /experience</span>
+      <h2 class="section-title">{t('experience.title')}</h2>
+    </header>
+
+    <div class="layout">
+    <ol class="timeline" data-timeline>
+      {
+        experience.map((job) => (
+          <li class="item" data-reveal data-timeline-item>
+            <span class="node" aria-hidden="true" />
+            <div class="card job">
+              <div class="head">
+                <div>
+                  <h3>{job.role[lang]}</h3>
+                  <p class="company accent">{job.company}</p>
+                </div>
+                <span class="chip">{job.period[lang]}</span>
+              </div>
+              <ul>
+                {job.points.map((point) => (
+                  <li>{point[lang]}</li>
+                ))}
+              </ul>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+
+    <div class="extra">
+      <div class="card block" data-reveal>
+        <h3 class="mono block-title"><span class="accent">#</span> {t('education.title')}</h3>
+        <ul class="plain">
+          {
+            education.map((item) => (
+              <li>
+                <div class="row">
+                  <strong>{item.school}</strong>
+                  <span class="mono muted small">{item.period[lang]}</span>
+                </div>
+                <p class="muted">{item.program[lang]}</p>
+                {item.note && <p class="muted small">{item.note[lang]}</p>}
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="card block" data-reveal>
+        <h3 class="mono block-title"><span class="accent">#</span> {t('certifications.title')}</h3>
+        <ul class="plain">
+          {
+            certifications.map((cert) => (
+              <li>
+                <strong>{cert.name}</strong>
+                <p class="muted small">
+                  {cert.issuer}
+                  {cert.year && ` · ${cert.year}`}
+                </p>
+              </li>
+            ))
+          }
+        </ul>
+        <h3 class="mono block-title lang-title"><span class="accent">#</span> {t('languages.title')}</h3>
+        <p class="muted">{spokenLanguages[lang]}</p>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .timeline {
+    position: relative;
+    list-style: none;
+    padding: 0 0 0 1.75rem;
+    margin: 0;
+  }
+
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    width: 2px;
+    border-radius: 2px;
+    background: linear-gradient(var(--accent), var(--accent-2) 60%, var(--border));
+  }
+
+  .item {
+    position: relative;
+  }
+
+  .item + .item {
+    margin-top: 1rem;
+  }
+
+  .node {
+    position: absolute;
+    left: calc(-1.75rem + 1px);
+    top: 1.55rem;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 3px solid var(--accent);
+    transition: border-color 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+  }
+
+  /* Scroll animation, only when src/scripts/interactions.ts adds .animate */
+  .timeline.animate::before {
+    transform: scaleY(var(--draw, 0));
+    transform-origin: top;
+  }
+
+  .timeline.animate .item:not(.lit) .node {
+    border-color: var(--border);
+  }
+
+  .timeline.animate .item.lit .node {
+    background: var(--accent);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .job {
+    padding: 1.3rem 1.5rem;
+  }
+
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem 1rem;
+    flex-wrap: wrap;
+  }
+
+  h3 {
+    font-size: 1.12rem;
+  }
+
+  .company {
+    margin: 0.2rem 0 0;
+    font-weight: 600;
+  }
+
+  ul {
+    margin: 0.85rem 0 0;
+    padding-left: 1.1rem;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  li li + li {
+    margin-top: 0.35rem;
+  }
+
+  ul li::marker {
+    color: var(--accent-2);
+  }
+
+  .extra {
+    position: sticky;
+    top: 84px;
+    display: grid;
+    gap: 1rem;
+  }
+
+  .block {
+    padding: 1.3rem 1.5rem;
+  }
+
+  .block-title {
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin: 0 0 1rem;
+  }
+
+  .lang-title {
+    margin-top: 1.4rem;
+  }
+
+  ul.plain {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    color: var(--text);
+  }
+
+  ul.plain li + li {
+    margin-top: 0.9rem;
+  }
+
+  .row {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .block p {
+    margin: 0.15rem 0 0;
+  }
+
+  .small {
+    font-size: 0.84rem;
+  }
+
+  @media (max-width: 960px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+
+    .extra {
+      position: static;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+  }
+
+  @media (max-width: 520px) {
+    .job,
+    .block {
+      padding: 1.1rem 1.15rem;
+    }
+  }
+</style>

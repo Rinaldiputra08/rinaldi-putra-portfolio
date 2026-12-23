@@ -1,0 +1,142 @@
+---
+import { Image } from 'astro:assets';
+import ArchDiagram from './ArchDiagram.astro';
+import { architecture } from '../data/architecture';
+import type { ProjectEntry } from '../lib/projects';
+
+/**
+ * Shows the project's cover screenshot under a request bar,
+ * or a compact gradient panel listing key features when there is no screenshot yet.
+ */
+interface Props {
+  entry: ProjectEntry;
+  slug: string;
+  eager?: boolean;
+  size?: 'card' | 'feature' | 'page';
+}
+
+const { entry, slug, eager = false, size = 'card' } = Astro.props;
+const { cover, title, highlights, status } = entry.data;
+const lines = highlights.slice(0, 3);
+const isLive = status.toLowerCase().startsWith('live');
+const arch = architecture[slug];
+---
+
+<div class:list={['cover', `size-${size}`, { 'has-shot': cover }]}>
+  <div class="req mono">
+    <span class="method">GET</span>
+    <span class="path">/{slug}</span>
+    <span class:list={['status', { pending: !isLive }]}>{status}</span>
+  </div>
+  {
+    cover ? (
+      <Image
+        src={cover}
+        alt={title}
+        widths={[480, 800, 1200]}
+        sizes="(max-width: 900px) 100vw, 600px"
+        loading={eager ? 'eager' : 'lazy'}
+        class="shot"
+      />
+    ) : arch ? (
+      <div class="diagram">
+        <ArchDiagram arch={arch} title={title} />
+      </div>
+    ) : (
+      <ul class="placeholder mono" aria-hidden="true">
+        {lines.map((line) => (
+          <li>
+            <span class="arrow">→</span>
+            {line}
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</div>
+
+<style>
+  .cover {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--bg-soft);
+  }
+
+  .req {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    font-size: 0.74rem;
+  }
+
+  .path {
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .status {
+    margin-left: auto;
+    color: var(--ok);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .status.pending {
+    color: var(--warn);
+  }
+
+  .shot {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .placeholder {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 1.1rem 1.2rem;
+    list-style: none;
+    font-size: 0.8rem;
+    color: var(--text);
+    background: var(--glow), var(--bg-soft);
+  }
+
+  .placeholder li {
+    display: flex;
+    gap: 0.6rem;
+    opacity: 0.88;
+  }
+
+  .arrow {
+    color: var(--accent-2);
+    flex: none;
+  }
+
+  .diagram {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: 0.9rem 0.75rem;
+    background: var(--glow), var(--bg-soft);
+  }
+
+  .size-card .placeholder {
+    min-height: 132px;
+  }
+
+</style>
