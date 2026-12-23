@@ -38,8 +38,8 @@ export const profile = {
   ],
   /** Put the PDF files in public/cv/ and set the paths, e.g. '/cv/cv-en.pdf'. Leave null to hide the button. */
   cv: {
-    en: null as string | null,
-    id: null as string | null,
+    en: '/cv/Rinaldi%20Putra%20-%20Backend%20Developer%20CV.pdf' as string | null,
+    id: '/cv/Rinaldi%20Putra%20-%20Backend%20Developer%20CV.pdf' as string | null,
   },
 };
 
